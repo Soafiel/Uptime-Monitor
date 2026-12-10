@@ -14,5 +14,6 @@
     <ProjectReference Include="..\..\src\Monitor.Contracts\Monitor.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Monitor.StateEngine\Monitor.StateEngine.csproj" />
     <ProjectReference Include="..\..\src\Monitor.Checker\Monitor.Checker.csproj" />
+    <ProjectReference Include="..\..\src\Monitor.Notifier\Monitor.Notifier.csproj" />
   </ItemGroup>
 </Project>
