@@ -1,0 +1,17 @@
+monitors:
+  - name: example-com
+    url: https://example.com
+    interval_seconds: 30
+    timeout_seconds: 10
+    expected_status: 200
+    max_attempts: 3
+    retry_base_delay_seconds: 1
+
+  - name: github
+    url: https://github.com
+    interval_seconds: 60
+
+  - name: httpbin-500
+    url: https://httpbin.org/status/500
+    interval_seconds: 30
+    expected_status: 200
