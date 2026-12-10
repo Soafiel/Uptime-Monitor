@@ -18,7 +18,17 @@ docker compose up --build
 ## Architektura
 
 - `Monitor.Checker`: scheduler, sprawdzenia HTTP, backoff, zapis do TimescaleDB, publikacja `check.completed` na NATS
+- `Monitor.StateEngine`: subskrybuje `check.completed`, trzyma stan UP/DOWN każdego monitora (progi konfigurowalne), publikuje `monitor.down` i `monitor.recovered`, zapisuje stan i zdarzenia w bazie
 - `Monitor.Api`: minimalne API tylko do odczytu dla frontendu
 - `frontend`: React + Vite + Recharts, serwowany przez nginx z proxy `/api`
 - `Monitor.Contracts`: wspólne zdarzenia
 
+
+## Progi stanu
+
+W `docker-compose.yml`, usługa `state-engine`:
+
+| Zmienna | Znaczenie | Domyślnie |
+|---|---|---|
+| `State__FailureThreshold` | ile kolejnych nieudanych sprawdzeń (po retry) daje DOWN | 2 |
+| `State__RecoveryThreshold` | ile kolejnych udanych daje powrót do UP | 2 |

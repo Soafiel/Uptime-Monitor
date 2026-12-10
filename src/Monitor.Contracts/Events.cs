@@ -24,3 +24,19 @@ public sealed record CheckCompleted(
     public int? SslDaysLeft =>
         SslExpiresAt is null ? null : (int)Math.Floor((SslExpiresAt.Value - Timestamp).TotalDays);
 }
+
+public sealed record MonitorDown(
+    string Monitor,
+    string Url,
+    DateTimeOffset Timestamp,
+    int ConsecutiveFailures,
+    string? Error,
+    int? StatusCode);
+
+public sealed record MonitorRecovered(
+    string Monitor,
+    string Url,
+    DateTimeOffset Timestamp,
+    DateTimeOffset DownSince,
+    double DowntimeSeconds,
+    double? TotalMs);

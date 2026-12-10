@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { deleteMonitor, fetchMonitors } from './api';
 import AddMonitorForm from './components/AddMonitorForm';
+import EventsList from './components/EventsList';
 import HistoryChart from './components/HistoryChart';
 import MonitorCard from './components/MonitorCard';
 import type { Range } from './types';
@@ -97,6 +98,8 @@ export default function App() {
           <HistoryChart key={`${active}-${range.minutes}`} monitor={active} minutes={range.minutes} />
         </section>
       )}
+
+      <EventsList />
     </div>
   );
 }

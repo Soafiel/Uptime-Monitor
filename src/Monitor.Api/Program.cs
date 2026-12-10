@@ -16,7 +16,28 @@ const string schemaSql = """
         max_attempts             int              NOT NULL DEFAULT 3,
         retry_base_delay_seconds double precision NOT NULL DEFAULT 1,
         created_at               timestamptz      NOT NULL DEFAULT now()
-    )
+    );
+
+    CREATE TABLE IF NOT EXISTS monitor_state (
+        monitor               text PRIMARY KEY,
+        status                text        NOT NULL,
+        consecutive_failures  int         NOT NULL,
+        consecutive_successes int         NOT NULL,
+        failing_since         timestamptz,
+        updated_at            timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS monitor_events (
+        id               bigserial PRIMARY KEY,
+        time             timestamptz NOT NULL,
+        monitor          text        NOT NULL,
+        type             text        NOT NULL,
+        url              text        NOT NULL,
+        detail           text,
+        downtime_seconds double precision
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_monitor_events_time ON monitor_events (time DESC);
     """;
 
 await using (var init = app.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(schemaSql))
@@ -121,7 +142,11 @@ app.MapDelete("/api/monitors/{name}", async (string name, NpgsqlDataSource db, C
     if (await del.ExecuteNonQueryAsync(ct) == 0)
         return Results.NotFound();
 
-    await using var clean = db.CreateCommand("DELETE FROM check_results WHERE monitor = @name");
+    await using var clean = db.CreateCommand("""
+        DELETE FROM check_results WHERE monitor = @name;
+        DELETE FROM monitor_state WHERE monitor = @name;
+        DELETE FROM monitor_events WHERE monitor = @name
+        """);
     clean.Parameters.AddWithValue("name", name);
     await clean.ExecuteNonQueryAsync(ct);
 
@@ -166,6 +191,33 @@ app.MapGet("/api/monitors/{name}/history", async (string name, int? minutes, Npg
     return Results.Ok(points);
 });
 
+app.MapGet("/api/events", async (int? limit, NpgsqlDataSource db, CancellationToken ct) =>
+{
+    var take = Math.Clamp(limit ?? 50, 1, 200);
+
+    await using var cmd = db.CreateCommand("""
+        SELECT time, monitor, type, url, detail, downtime_seconds
+        FROM monitor_events
+        ORDER BY time DESC
+        LIMIT @limit
+        """);
+    cmd.Parameters.AddWithValue("limit", take);
+
+    await using var r = await cmd.ExecuteReaderAsync(ct);
+    var events = new List<MonitorEvent>();
+    while (await r.ReadAsync(ct))
+    {
+        events.Add(new MonitorEvent(
+            r.GetFieldValue<DateTimeOffset>(0),
+            r.GetString(1),
+            r.GetString(2),
+            r.GetString(3),
+            r.IsDBNull(4) ? null : r.GetString(4),
+            r.Opt<double>(5)));
+    }
+    return Results.Ok(events);
+});
+
 app.Run();
 
 record CreateMonitorRequest(string? Url, string? Name, int? IntervalSeconds);
@@ -190,6 +242,14 @@ record HistoryPoint(
     double? ConnectMs,
     double? TtfbMs,
     double UpRatio);
+
+record MonitorEvent(
+    DateTimeOffset Time,
+    string Monitor,
+    string Type,
+    string Url,
+    string? Detail,
+    double? DowntimeSeconds);
 
 static class ReaderExtensions
 {

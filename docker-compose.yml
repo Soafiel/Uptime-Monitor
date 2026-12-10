@@ -40,6 +40,22 @@ services:
       - ./config:/app/config:ro
     restart: unless-stopped
 
+  state-engine:
+    build:
+      context: .
+      dockerfile: src/Monitor.StateEngine/Dockerfile
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      ConnectionStrings__Db: "Host=timescaledb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Database=${POSTGRES_DB}"
+      Nats__Url: "nats://nats:4222"
+      State__FailureThreshold: "2"
+      State__RecoveryThreshold: "2"
+    restart: unless-stopped
+
   api:
     build:
       context: .
