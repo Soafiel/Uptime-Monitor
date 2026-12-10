@@ -31,3 +31,12 @@ export interface NewMonitor {
   name?: string;
   intervalSeconds: number;
 }
+
+export interface MonitorEvent {
+  time: string;
+  monitor: string;
+  type: 'down' | 'recovered';
+  url: string;
+  detail: string | null;
+  downtimeSeconds: number | null;
+}

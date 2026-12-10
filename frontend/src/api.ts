@@ -1,4 +1,4 @@
-import type { HistoryPoint, MonitorSummary, NewMonitor } from './types';
+import type { HistoryPoint, MonitorEvent, MonitorSummary, NewMonitor } from './types';
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(url, init);
@@ -34,4 +34,9 @@ export async function addMonitor(monitor: NewMonitor): Promise<{ name: string }>
 
 export async function deleteMonitor(name: string): Promise<void> {
   await request(`/api/monitors/${encodeURIComponent(name)}`, { method: 'DELETE' });
+}
+
+export async function fetchEvents(): Promise<MonitorEvent[]> {
+  const res = await request('/api/events?limit=30');
+  return res.json();
 }

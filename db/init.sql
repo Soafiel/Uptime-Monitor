@@ -31,3 +31,24 @@ CREATE TABLE IF NOT EXISTS monitors (
     retry_base_delay_seconds double precision NOT NULL DEFAULT 1,
     created_at               timestamptz      NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS monitor_state (
+    monitor               text PRIMARY KEY,
+    status                text        NOT NULL,
+    consecutive_failures  int         NOT NULL,
+    consecutive_successes int         NOT NULL,
+    failing_since         timestamptz,
+    updated_at            timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS monitor_events (
+    id               bigserial PRIMARY KEY,
+    time             timestamptz NOT NULL,
+    monitor          text        NOT NULL,
+    type             text        NOT NULL,
+    url              text        NOT NULL,
+    detail           text,
+    downtime_seconds double precision
+);
+
+CREATE INDEX IF NOT EXISTS idx_monitor_events_time ON monitor_events (time DESC);
