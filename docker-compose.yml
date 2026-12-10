@@ -56,6 +56,36 @@ services:
       State__RecoveryThreshold: "2"
     restart: unless-stopped
 
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+    restart: unless-stopped
+
+  notifier:
+    build:
+      context: .
+      dockerfile: src/Monitor.Notifier/Dockerfile
+    depends_on:
+      nats:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    environment:
+      Nats__Url: "nats://nats:4222"
+      Discord__WebhookUrl: "${DISCORD_WEBHOOK_URL:-}"
+      Slack__WebhookUrl: "${SLACK_WEBHOOK_URL:-}"
+      Email__Host: "${SMTP_HOST:-mailpit}"
+      Email__Port: "${SMTP_PORT:-1025}"
+      Email__UseSsl: "${SMTP_SSL:-false}"
+      Email__User: "${SMTP_USER:-}"
+      Email__Password: "${SMTP_PASSWORD:-}"
+      Email__From: "${ALERT_EMAIL_FROM:-monitor@uptime.local}"
+      Email__To: "${ALERT_EMAIL_TO:-dev@example.com}"
+      Notifier__SendTestOnStart: "${NOTIFY_TEST_ON_START:-false}"
+      Notifier__DedupWindowMinutes: "10"
+    restart: unless-stopped
+
   api:
     build:
       context: .
