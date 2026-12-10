@@ -1,0 +1,26 @@
+namespace Monitor.Contracts;
+
+public static class Subjects
+{
+    public const string CheckCompleted = "check.completed";
+    public const string MonitorDown = "monitor.down";
+    public const string MonitorRecovered = "monitor.recovered";
+}
+
+public sealed record CheckCompleted(
+    string Monitor,
+    string Url,
+    DateTimeOffset Timestamp,
+    bool Success,
+    int? StatusCode,
+    string? Error,
+    double? DnsMs,
+    double? ConnectMs,
+    double? TtfbMs,
+    double? TotalMs,
+    DateTimeOffset? SslExpiresAt,
+    int Attempts)
+{
+    public int? SslDaysLeft =>
+        SslExpiresAt is null ? null : (int)Math.Floor((SslExpiresAt.Value - Timestamp).TotalDays);
+}
