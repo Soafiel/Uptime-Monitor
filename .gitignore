@@ -3,3 +3,6 @@ obj/
 .env
 .vs/
 .idea/
+node_modules/
+dist/
+TestResults/

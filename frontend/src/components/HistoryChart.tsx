@@ -48,7 +48,7 @@ export default function HistoryChart({ monitor, minutes }: Props) {
             borderRadius: 8
           }}
           labelFormatter={(t: string) => new Date(t).toLocaleString('pl-PL')}
-          formatter={(v: number) => formatMs(v)}
+          formatter={(v) => formatMs(Number(v))}
         />
         <Legend />
         <Line type="monotone" dataKey="totalMs" name="Całość" stroke="var(--accent)" dot={false} strokeWidth={2} />
