@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY src/Monitor.Contracts/*.csproj Monitor.Contracts/
 COPY src/Monitor.Checker/*.csproj Monitor.Checker/
