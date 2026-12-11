@@ -35,6 +35,10 @@ W `docker-compose.yml`, usługa `state-engine`:
 | `State__FailureThreshold` | ile kolejnych nieudanych sprawdzeń (po retry) daje DOWN | 2 |
 | `State__RecoveryThreshold` | ile kolejnych udanych daje powrót do UP | 2 |
 
+## Grafana
+
+Dashboard `Uptime Monitor` ładuje się automatycznie z `grafana/provisioning/dashboards/json/uptime-monitor.json` i jest ustawiony jako strona startowa. Zawiera statusy, czas odpowiedzi, uptime, oś dostępności, rozbicie DNS/TCP/TTFB, daty wygaśnięcia SSL oraz tabelę incydentów. Zmiany zrobione w UI są tymczasowe: żeby je zachować, wyeksportuj JSON (Share, Export) i nadpisz plik w repozytorium.
+
 ## Powiadomienia
 
 Kanały włączają się same, gdy są skonfigurowane w `.env`:
@@ -48,3 +52,4 @@ Kanały włączają się same, gdy są skonfigurowane w `.env`:
 | `NOTIFY_TEST_ON_START` | `true` wysyła wiadomość testową przy starcie notifiera |
 
 Po zmianie `.env`: `docker compose up -d notifier`.
+
