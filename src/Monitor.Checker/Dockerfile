@@ -7,7 +7,7 @@ COPY src/Monitor.Contracts/ Monitor.Contracts/
 COPY src/Monitor.Checker/ Monitor.Checker/
 RUN dotnet publish Monitor.Checker/Monitor.Checker.csproj -c Release -o /out --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+FROM mcr.microsoft.com/dotnet/runtime:11.0 AS final
 WORKDIR /app
 COPY --from=build /out .
 ENTRYPOINT ["dotnet", "Monitor.Checker.dll"]
