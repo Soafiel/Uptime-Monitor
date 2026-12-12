@@ -30,11 +30,18 @@ public sealed class NotifierService(
             await DispatchAsync(test, ct);
         }
 
+        await Task.WhenAll(
+            SubscribeLoopAsync("monitor.*", ct),
+            SubscribeLoopAsync("ssl.*", ct));
+    }
+
+    private async Task SubscribeLoopAsync(string subject, CancellationToken ct)
+    {
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await foreach (var msg in nats.SubscribeAsync<string>("monitor.*", cancellationToken: ct))
+                await foreach (var msg in nats.SubscribeAsync<string>(subject, cancellationToken: ct))
                 {
                     if (msg.Data is null) continue;
 
@@ -64,7 +71,7 @@ public sealed class NotifierService(
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
             catch (Exception ex)
             {
-                log.LogError(ex, "Błąd subskrypcji NATS, ponawiam za 3 s");
+                log.LogError(ex, "Błąd subskrypcji NATS ({Subject}), ponawiam za 3 s", subject);
                 try
                 {
                     await Task.Delay(TimeSpan.FromSeconds(3), ct);
@@ -93,6 +100,15 @@ public sealed class NotifierService(
             return new Notification(
                 NotificationKind.Recovered, recovered.Monitor, recovered.Url, recovered.Timestamp,
                 null, recovered.DowntimeSeconds, null, null);
+        }
+
+        if (subject == Subjects.SslExpiring)
+        {
+            var ssl = JsonSerializer.Deserialize<SslExpiring>(json);
+            if (ssl is null) return null;
+            return new Notification(
+                NotificationKind.SslExpiring, ssl.Monitor, ssl.Url, ssl.Timestamp,
+                null, null, null, null, ssl.DaysLeft, ssl.ExpiresAt);
         }
 
         return null;

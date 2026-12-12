@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS monitor_state (
     consecutive_failures  int         NOT NULL,
     consecutive_successes int         NOT NULL,
     failing_since         timestamptz,
+    ssl_warn_level        int         NOT NULL DEFAULT 0,
     updated_at            timestamptz NOT NULL DEFAULT now()
 );
 

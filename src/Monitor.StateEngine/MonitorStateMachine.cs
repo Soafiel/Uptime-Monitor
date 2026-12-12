@@ -9,15 +9,25 @@ public enum MonitorStatus
     Down
 }
 
-public sealed record StateOptions(int FailureThreshold = 2, int RecoveryThreshold = 2);
+public sealed record StateOptions(
+    int FailureThreshold = 2,
+    int RecoveryThreshold = 2,
+    IReadOnlyList<int>? SslWarnDays = null)
+{
+    public IReadOnlyList<int> SslThresholds =>
+        (SslWarnDays ?? new[] { 14, 7, 3 }).Distinct().OrderByDescending(d => d).ToList();
+}
 
 public sealed record StateTransition(MonitorStatus From, MonitorStatus To, DateTimeOffset Since);
+
+public sealed record SslAlert(int DaysLeft, int Threshold, DateTimeOffset ExpiresAt);
 
 public sealed record MonitorStateSnapshot(
     MonitorStatus Status,
     int ConsecutiveFailures,
     int ConsecutiveSuccesses,
-    DateTimeOffset? FailingSince);
+    DateTimeOffset? FailingSince,
+    int SslWarnLevel = 0);
 
 public sealed class MonitorStateMachine
 {
@@ -25,6 +35,7 @@ public sealed class MonitorStateMachine
     public int ConsecutiveFailures { get; private set; }
     public int ConsecutiveSuccesses { get; private set; }
     public DateTimeOffset? FailingSince { get; private set; }
+    public int SslWarnLevel { get; private set; }
 
     public static MonitorStateMachine FromSnapshot(MonitorStateSnapshot snapshot)
     {
@@ -34,7 +45,7 @@ public sealed class MonitorStateMachine
     }
 
     public MonitorStateSnapshot Snapshot() =>
-        new(Status, ConsecutiveFailures, ConsecutiveSuccesses, FailingSince);
+        new(Status, ConsecutiveFailures, ConsecutiveSuccesses, FailingSince, SslWarnLevel);
 
     public void Restore(MonitorStateSnapshot snapshot)
     {
@@ -42,10 +53,26 @@ public sealed class MonitorStateMachine
         ConsecutiveFailures = snapshot.ConsecutiveFailures;
         ConsecutiveSuccesses = snapshot.ConsecutiveSuccesses;
         FailingSince = snapshot.FailingSince;
+        SslWarnLevel = snapshot.SslWarnLevel;
     }
 
     public StateTransition? Apply(CheckCompleted check, StateOptions options) =>
         check.Success ? OnSuccess(check, options) : OnFailure(check, options);
+
+    public SslAlert? EvaluateSsl(CheckCompleted check, StateOptions options)
+    {
+        if (check.SslDaysLeft is not { } days || check.SslExpiresAt is not { } expiresAt)
+            return null;
+
+        var thresholds = options.SslThresholds;
+        var level = thresholds.Count(t => days < t);
+        var previous = SslWarnLevel;
+        SslWarnLevel = level;
+
+        return level > previous
+            ? new SslAlert(days, thresholds[level - 1], expiresAt)
+            : null;
+    }
 
     private StateTransition? OnFailure(CheckCompleted check, StateOptions options)
     {

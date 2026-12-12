@@ -454,3 +454,7 @@ body {
   color: var(--muted);
   white-space: nowrap;
 }
+
+.event.ssl_expiring .event-dot {
+  background: var(--warn);
+}

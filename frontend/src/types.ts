@@ -35,8 +35,12 @@ export interface NewMonitor {
 export interface MonitorEvent {
   time: string;
   monitor: string;
-  type: 'down' | 'recovered';
+  type: 'down' | 'recovered' | 'ssl_expiring';
   url: string;
   detail: string | null;
   downtimeSeconds: number | null;
+}
+
+export interface ApiConfig {
+  authRequired: boolean;
 }

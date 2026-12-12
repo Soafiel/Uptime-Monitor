@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\Monitor.StateEngine\Monitor.StateEngine.csproj" />
     <ProjectReference Include="..\..\src\Monitor.Checker\Monitor.Checker.csproj" />
     <ProjectReference Include="..\..\src\Monitor.Notifier\Monitor.Notifier.csproj" />
+    <ProjectReference Include="..\..\src\Monitor.Api\Monitor.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\db\init.sql" Link="init.sql" CopyToOutputDirectory="PreserveNewest" />

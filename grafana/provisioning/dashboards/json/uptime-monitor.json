@@ -905,7 +905,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT time AS \"Czas\", monitor AS \"Monitor\", CASE type WHEN 'down' THEN 'DOWN' ELSE 'UP' END AS \"Zdarzenie\", detail AS \"Szczegóły\", downtime_seconds AS \"Przestój\" FROM monitor_events WHERE $__timeFilter(time) AND monitor IN ($monitor) ORDER BY time DESC LIMIT 100"
+          "rawSql": "SELECT time AS \"Czas\", monitor AS \"Monitor\", CASE type WHEN 'down' THEN 'DOWN' WHEN 'recovered' THEN 'UP' ELSE 'SSL' END AS \"Zdarzenie\", detail AS \"Szczegóły\", downtime_seconds AS \"Przestój\" FROM monitor_events WHERE $__timeFilter(time) AND monitor IN ($monitor) ORDER BY time DESC LIMIT 100"
         }
       ],
       "fieldConfig": {
@@ -941,6 +941,10 @@
                       "DOWN": {
                         "color": "red",
                         "index": 1
+                      },
+                      "SSL": {
+                        "color": "orange",
+                        "index": 2
                       }
                     }
                   }

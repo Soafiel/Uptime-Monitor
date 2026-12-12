@@ -38,6 +38,7 @@ public sealed class EmailChannel(EmailOptions options) : INotificationChannel
     {
         NotificationKind.Down => $"[DOWN] {n.Monitor}",
         NotificationKind.Recovered => $"[UP] {n.Monitor}",
+        NotificationKind.SslExpiring => $"[SSL] {n.Monitor}",
         _ => "[TEST] Uptime Monitor"
     };
 
