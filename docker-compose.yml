@@ -22,6 +22,11 @@ services:
     ports:
       - "4222:4222"
       - "8222:8222"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   checker:
     build:
@@ -36,6 +41,7 @@ services:
       ConnectionStrings__Db: "Host=timescaledb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Database=${POSTGRES_DB}"
       Nats__Url: "nats://nats:4222"
       Monitors__Path: "/app/config/monitors.yaml"
+      Checker__AllowPrivateTargets: "${ALLOW_PRIVATE_TARGETS:-false}"
     volumes:
       - ./config:/app/config:ro
     restart: unless-stopped
@@ -54,6 +60,7 @@ services:
       Nats__Url: "nats://nats:4222"
       State__FailureThreshold: "2"
       State__RecoveryThreshold: "2"
+      State__SslWarnDays: "14,7,3"
     restart: unless-stopped
 
   mailpit:
@@ -95,15 +102,29 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__Db: "Host=timescaledb;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Database=${POSTGRES_DB}"
+      Api__Key: "${API_KEY:-}"
+      Api__AllowPrivateTargets: "${ALLOW_PRIVATE_TARGETS:-false}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
     restart: unless-stopped
 
   web:
     build:
       context: ./frontend
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped
 
   grafana:

@@ -133,4 +133,118 @@ public class MonitorStateMachineTests
         Assert.Null(next);
         Assert.Equal(Start, restored.FailingSince);
     }
+
+    private static CheckCompleted Ssl(int daysLeft, int secondsFromStart = 0)
+    {
+        var timestamp = Start.AddSeconds(secondsFromStart);
+        return new("m", "https://example.com", timestamp, true, 200, null,
+            null, null, null, 100, timestamp.AddDays(daysLeft), 1);
+    }
+
+    [Fact]
+    public void Ssl_NoAlert_WhenFarFromExpiry()
+    {
+        var machine = new MonitorStateMachine();
+
+        Assert.Null(machine.EvaluateSsl(Ssl(30), Options));
+        Assert.Equal(0, machine.SslWarnLevel);
+    }
+
+    [Fact]
+    public void Ssl_NoAlert_WhenCheckHasNoCertificate()
+    {
+        var machine = new MonitorStateMachine();
+
+        Assert.Null(machine.EvaluateSsl(Check(true, 0), Options));
+    }
+
+    [Fact]
+    public void Ssl_AlertsOnceWhenFirstThresholdIsCrossed()
+    {
+        var machine = new MonitorStateMachine();
+
+        var first = machine.EvaluateSsl(Ssl(13), Options);
+        var second = machine.EvaluateSsl(Ssl(12, 60), Options);
+
+        Assert.NotNull(first);
+        Assert.Equal(13, first!.DaysLeft);
+        Assert.Equal(14, first.Threshold);
+        Assert.Null(second);
+    }
+
+    [Fact]
+    public void Ssl_AlertsAgainWhenNextThresholdIsCrossed()
+    {
+        var machine = new MonitorStateMachine();
+        machine.EvaluateSsl(Ssl(13), Options);
+
+        var alert = machine.EvaluateSsl(Ssl(6, 60), Options);
+
+        Assert.NotNull(alert);
+        Assert.Equal(7, alert!.Threshold);
+    }
+
+    [Fact]
+    public void Ssl_JumpingStraightToLowestThreshold_AlertsOnce()
+    {
+        var machine = new MonitorStateMachine();
+
+        var alert = machine.EvaluateSsl(Ssl(2), Options);
+
+        Assert.NotNull(alert);
+        Assert.Equal(3, alert!.Threshold);
+        Assert.Null(machine.EvaluateSsl(Ssl(1, 60), Options));
+    }
+
+    [Fact]
+    public void Ssl_RenewalResetsLevelAndAllowsNewAlerts()
+    {
+        var machine = new MonitorStateMachine();
+        machine.EvaluateSsl(Ssl(13), Options);
+
+        Assert.Null(machine.EvaluateSsl(Ssl(80, 60), Options));
+        Assert.Equal(0, machine.SslWarnLevel);
+        Assert.NotNull(machine.EvaluateSsl(Ssl(13, 120), Options));
+    }
+
+    [Fact]
+    public void Ssl_ExpiredCertificate_AlertsWithNonPositiveDays()
+    {
+        var machine = new MonitorStateMachine();
+
+        var alert = machine.EvaluateSsl(Ssl(-1), Options);
+
+        Assert.NotNull(alert);
+        Assert.Equal(-1, alert!.DaysLeft);
+    }
+
+    [Fact]
+    public void Ssl_CustomThresholdsAreRespected()
+    {
+        var machine = new MonitorStateMachine();
+        var options = new StateOptions(SslWarnDays: new[] { 30 });
+
+        Assert.NotNull(machine.EvaluateSsl(Ssl(29), options));
+    }
+
+    [Fact]
+    public void Ssl_EmptyThresholdListDisablesAlerts()
+    {
+        var machine = new MonitorStateMachine();
+        var options = new StateOptions(SslWarnDays: Array.Empty<int>());
+
+        Assert.Null(machine.EvaluateSsl(Ssl(1), options));
+    }
+
+    [Fact]
+    public void Snapshot_IncludesSslWarnLevel()
+    {
+        var machine = new MonitorStateMachine();
+        machine.EvaluateSsl(Ssl(6), Options);
+
+        var restored = MonitorStateMachine.FromSnapshot(machine.Snapshot());
+
+        Assert.Equal(2, restored.SslWarnLevel);
+        Assert.Null(restored.EvaluateSsl(Ssl(5, 60), Options));
+    }
 }

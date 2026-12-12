@@ -5,6 +5,7 @@ public static class Subjects
     public const string CheckCompleted = "check.completed";
     public const string MonitorDown = "monitor.down";
     public const string MonitorRecovered = "monitor.recovered";
+    public const string SslExpiring = "ssl.expiring";
 }
 
 public sealed record CheckCompleted(
@@ -40,3 +41,11 @@ public sealed record MonitorRecovered(
     DateTimeOffset DownSince,
     double DowntimeSeconds,
     double? TotalMs);
+
+public sealed record SslExpiring(
+    string Monitor,
+    string Url,
+    DateTimeOffset Timestamp,
+    int DaysLeft,
+    int Threshold,
+    DateTimeOffset ExpiresAt);

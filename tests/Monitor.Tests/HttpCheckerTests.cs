@@ -8,7 +8,7 @@ namespace Monitor.Tests;
 
 public class HttpCheckerTests
 {
-    private readonly HttpChecker checker = new();
+    private readonly HttpChecker checker = new(allowPrivateTargets: true);
 
     private static MonitorDefinition Def(string url, int timeoutSeconds = 5, int expectedStatus = 200) =>
         new() { Name = "test", Url = url, TimeoutSeconds = timeoutSeconds, ExpectedStatus = expectedStatus };
@@ -104,5 +104,18 @@ public class HttpCheckerTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => checker.CheckAsync(Def(server.Url + "/ok"), 1, cts.Token));
+    }
+
+    [Fact]
+    public async Task Check_BlocksPrivateTargets_ByDefault()
+    {
+        await using var server = await LocalHttpServer.StartAsync();
+        var strict = new HttpChecker();
+
+        var result = await strict.CheckAsync(Def(server.Url + "/ok"), 1, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Contains("private", result.Error);
+        Assert.Empty(server.Requests);
     }
 }

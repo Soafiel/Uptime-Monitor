@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { deleteMonitor, fetchMonitors } from './api';
+import { deleteMonitor, fetchConfig, fetchMonitors } from './api';
 import AddMonitorForm from './components/AddMonitorForm';
+import ApiKeyButton from './components/ApiKeyButton';
 import EventsList from './components/EventsList';
 import HistoryChart from './components/HistoryChart';
 import MonitorCard from './components/MonitorCard';
@@ -16,6 +17,7 @@ const RANGES: Range[] = [
 
 export default function App() {
   const { data: monitors, error, reload } = usePolling(fetchMonitors, 10000, []);
+  const { data: config } = usePolling(fetchConfig, 60000, []);
   const [selected, setSelected] = useState<string | null>(null);
   const [range, setRange] = useState<Range>(RANGES[0]);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -49,6 +51,9 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <h1>Uptime Monitor</h1>
+        <div className="summary">
+          {config?.authRequired && <ApiKeyButton />}
+        </div>
         {monitors && (
           <div className="summary">
             <span className="pill up">{upCount} działa</span>

@@ -8,7 +8,7 @@ using Monitor.Contracts;
 
 namespace Monitor.Checker;
 
-public sealed class HttpChecker
+public sealed class HttpChecker(bool allowPrivateTargets = false)
 {
     public async Task<CheckCompleted> CheckAsync(MonitorDefinition def, int attempt, CancellationToken ct)
     {
@@ -27,6 +27,13 @@ public sealed class HttpChecker
                 var sw = Stopwatch.StartNew();
                 var addresses = await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, token);
                 dnsMs = sw.Elapsed.TotalMilliseconds;
+
+                if (!allowPrivateTargets)
+                {
+                    addresses = addresses.Where(AddressPolicy.IsPublic).ToArray();
+                    if (addresses.Length == 0)
+                        throw new InvalidOperationException("Target resolves to a private or reserved address (blocked)");
+                }
 
                 sw.Restart();
                 var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };

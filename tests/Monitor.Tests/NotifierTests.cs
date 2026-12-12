@@ -99,4 +99,50 @@ public class NotifierTests
             Assert.InRange(delay, expected / 2, expected);
         }
     }
+
+    private static Notification Ssl(int daysLeft) =>
+        new(NotificationKind.SslExpiring, "m", "https://example.com", Now, null, null, null, null,
+            daysLeft, Now.AddDays(daysLeft));
+
+    [Fact]
+    public void Deduplicator_TracksSslSeparatelyFromState()
+    {
+        var dedup = new NotificationDeduplicator(TimeSpan.FromMinutes(10));
+        dedup.MarkSent(Make(NotificationKind.Down), Now);
+
+        Assert.False(dedup.IsDuplicate(Ssl(7), Now.AddSeconds(5)));
+    }
+
+    [Fact]
+    public void Deduplicator_SkipsRepeatedSslAlertInsideWindow()
+    {
+        var dedup = new NotificationDeduplicator(TimeSpan.FromMinutes(10));
+        dedup.MarkSent(Ssl(7), Now);
+
+        Assert.True(dedup.IsDuplicate(Ssl(7), Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void SslNotification_UsesOrangeAndMentionsDays()
+    {
+        var n = Ssl(7);
+
+        Assert.Equal("#F0883E", MessageFormat.Color(n));
+        Assert.Contains("certyfikat SSL", MessageFormat.Title(n));
+        Assert.Contains("7 dni", MessageFormat.Description(n));
+        Assert.Contains(MessageFormat.Fields(n), f => f.Name == "Dni do wygaśnięcia" && f.Value == "7");
+    }
+
+    [Fact]
+    public void SslNotification_UsesSingularForOneDay()
+    {
+        Assert.Contains("1 dzień", MessageFormat.Description(Ssl(1)));
+    }
+
+    [Fact]
+    public void SslNotification_ForExpiredCertificateSaysItExpired()
+    {
+        Assert.Contains("wygasł", MessageFormat.Title(Ssl(0)));
+        Assert.Contains("wygasł", MessageFormat.Description(Ssl(-2)));
+    }
 }

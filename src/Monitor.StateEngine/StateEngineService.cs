@@ -20,8 +20,8 @@ public sealed class StateEngineService(
             machines[monitor] = MonitorStateMachine.FromSnapshot(snapshot);
 
         log.LogInformation(
-            "State Engine gotowy. Przywrócono {Count} monitorów. Progi: DOWN po {Failures} porażkach, UP po {Successes} sukcesach",
-            machines.Count, options.FailureThreshold, options.RecoveryThreshold);
+            "State Engine gotowy. Przywrócono {Count} monitorów. Progi: DOWN po {Failures} porażkach, UP po {Successes} sukcesach, ostrzeżenia SSL: {Ssl} dni",
+            machines.Count, options.FailureThreshold, options.RecoveryThreshold, string.Join("/", options.SslThresholds));
 
         while (!ct.IsCancellationRequested)
         {
@@ -69,10 +69,11 @@ public sealed class StateEngineService(
 
         var before = machine.Snapshot();
         var transition = machine.Apply(check, options);
+        var sslAlert = machine.EvaluateSsl(check, options);
 
         try
         {
-            StoredEvent? stored = null;
+            var events = new List<StoredEvent>();
 
             if (transition is { To: MonitorStatus.Down })
             {
@@ -81,9 +82,9 @@ public sealed class StateEngineService(
                     machine.ConsecutiveFailures, check.Error, check.StatusCode);
 
                 await PublishAsync(Subjects.MonitorDown, ev, ct);
-                stored = new StoredEvent(
+                events.Add(new StoredEvent(
                     check.Timestamp, check.Monitor, "down", check.Url,
-                    check.Error ?? (check.StatusCode is { } code ? $"HTTP {code}" : null), null);
+                    check.Error ?? (check.StatusCode is { } code ? $"HTTP {code}" : null), null));
 
                 log.LogWarning("[{Monitor}] DOWN od {Since:u}: {Error}", check.Monitor, transition.Since, check.Error);
             }
@@ -94,13 +95,27 @@ public sealed class StateEngineService(
                     check.Monitor, check.Url, check.Timestamp, transition.Since, downtime, check.TotalMs);
 
                 await PublishAsync(Subjects.MonitorRecovered, ev, ct);
-                stored = new StoredEvent(
-                    check.Timestamp, check.Monitor, "recovered", check.Url, null, downtime);
+                events.Add(new StoredEvent(
+                    check.Timestamp, check.Monitor, "recovered", check.Url, null, downtime));
 
                 log.LogInformation("[{Monitor}] UP po {Downtime:F0}s przestoju", check.Monitor, downtime);
             }
 
-            await store.SaveAsync(check.Monitor, machine.Snapshot(), stored, ct);
+            if (sslAlert is not null)
+            {
+                var ev = new SslExpiring(
+                    check.Monitor, check.Url, check.Timestamp,
+                    sslAlert.DaysLeft, sslAlert.Threshold, sslAlert.ExpiresAt);
+
+                await PublishAsync(Subjects.SslExpiring, ev, ct);
+                events.Add(new StoredEvent(
+                    check.Timestamp, check.Monitor, "ssl_expiring", check.Url, SslDetail(sslAlert.DaysLeft), null));
+
+                log.LogWarning("[{Monitor}] Certyfikat SSL: pozostało {Days} dni (próg {Threshold})",
+                    check.Monitor, sslAlert.DaysLeft, sslAlert.Threshold);
+            }
+
+            await store.SaveAsync(check.Monitor, machine.Snapshot(), events, ct);
         }
         catch (Exception ex)
         {
@@ -109,6 +124,13 @@ public sealed class StateEngineService(
             log.LogError(ex, "[{Monitor}] Nie udało się zapisać zmiany stanu, zostanie ponowiona", check.Monitor);
         }
     }
+
+    private static string SslDetail(int daysLeft) => daysLeft switch
+    {
+        <= 0 => "Certyfikat SSL wygasł",
+        1 => "Certyfikat SSL wygasa za 1 dzień",
+        _ => $"Certyfikat SSL wygasa za {daysLeft} dni"
+    };
 
     private async Task PublishAsync(string subject, object payload, CancellationToken ct)
     {

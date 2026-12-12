@@ -23,9 +23,9 @@ export default function EventsList() {
             <div className="event-body">
               <div className="event-title">
                 <strong>{e.monitor}</strong>
-                {e.type === 'down'
-                  ? ' przestał działać'
-                  : ` wrócił do działania po ${formatDuration(e.downtimeSeconds)}`}
+                {e.type === 'down' && ' przestał działać'}
+                {e.type === 'recovered' && ` wrócił do działania po ${formatDuration(e.downtimeSeconds)}`}
+                {e.type === 'ssl_expiring' && ' ma wygasający certyfikat SSL'}
               </div>
               <div className="event-meta">
                 {e.detail ? `${e.detail} · ` : ''}

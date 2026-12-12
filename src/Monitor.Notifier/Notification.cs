@@ -6,6 +6,7 @@ public enum NotificationKind
 {
     Down,
     Recovered,
+    SslExpiring,
     Test
 }
 
@@ -17,7 +18,9 @@ public sealed record Notification(
     string? Detail,
     double? DowntimeSeconds,
     int? ConsecutiveFailures,
-    int? StatusCode);
+    int? StatusCode,
+    int? DaysLeft = null,
+    DateTimeOffset? ExpiresAt = null);
 
 public static class MessageFormat
 {
@@ -25,6 +28,8 @@ public static class MessageFormat
     {
         NotificationKind.Down => $"🔴 {n.Monitor} nie działa",
         NotificationKind.Recovered => $"🟢 {n.Monitor} działa ponownie",
+        NotificationKind.SslExpiring when n.DaysLeft <= 0 => $"🟠 {n.Monitor}: certyfikat SSL wygasł",
+        NotificationKind.SslExpiring => $"🟠 {n.Monitor}: certyfikat SSL wygasa",
         _ => "🔵 Test powiadomień"
     };
 
@@ -34,6 +39,9 @@ public static class MessageFormat
             ? "Monitor nie odpowiada poprawnie."
             : n.Detail!,
         NotificationKind.Recovered => $"Przestój trwał {Duration(n.DowntimeSeconds)}.",
+        NotificationKind.SslExpiring when n.DaysLeft is null => "Certyfikat SSL zbliża się do wygaśnięcia.",
+        NotificationKind.SslExpiring when n.DaysLeft <= 0 => "Certyfikat SSL wygasł. Odnów go jak najszybciej.",
+        NotificationKind.SslExpiring => $"Certyfikat SSL wygasa za {DaysText(n.DaysLeft!.Value)}. Zaplanuj odnowienie.",
         _ => "Jeśli widzisz tę wiadomość, kanał powiadomień jest skonfigurowany poprawnie."
     };
 
@@ -41,6 +49,7 @@ public static class MessageFormat
     {
         NotificationKind.Down => "#ED4245",
         NotificationKind.Recovered => "#57F287",
+        NotificationKind.SslExpiring => "#F0883E",
         _ => "#5865F2"
     };
 
@@ -61,9 +70,15 @@ public static class MessageFormat
             fields.Add(("Kolejne porażki", failures.ToString(CultureInfo.InvariantCulture)));
         if (n.DowntimeSeconds is { } downtime)
             fields.Add(("Czas przestoju", Duration(downtime)));
+        if (n.DaysLeft is { } days)
+            fields.Add(("Dni do wygaśnięcia", days.ToString(CultureInfo.InvariantCulture)));
+        if (n.ExpiresAt is { } expires)
+            fields.Add(("Wygasa", expires.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
 
         return fields;
     }
+
+    public static string DaysText(int days) => days == 1 ? "1 dzień" : $"{days} dni";
 
     public static string Duration(double? seconds)
     {

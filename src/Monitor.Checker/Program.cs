@@ -9,7 +9,7 @@ builder.Services.AddSingleton<IResultStore, TimescaleResultStore>();
 builder.Services.AddSingleton<MonitorRepository>();
 builder.Services.AddSingleton<IEventPublisher>(sp =>
     new NatsEventPublisher(cfg["Nats:Url"]!, sp.GetRequiredService<ILogger<NatsEventPublisher>>()));
-builder.Services.AddSingleton<HttpChecker>();
+builder.Services.AddSingleton(new HttpChecker(cfg.GetValue("Checker:AllowPrivateTargets", false)));
 builder.Services.AddHostedService<SchedulerService>();
 
 await builder.Build().RunAsync();

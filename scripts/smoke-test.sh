@@ -49,6 +49,18 @@ for i in $(seq 1 30); do
   sleep 5
 done
 
+echo "Checking the Prometheus metrics endpoint"
+curl -fsS "$BASE_URL/metrics" | grep -q "uptime_monitor_up"
+
+echo "Checking that private targets are rejected"
+status=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE_URL/api/monitors" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"http://127.0.0.1:8080","name":"ssrf-test"}')
+if [ "$status" != "400" ]; then
+  echo "Expected 400 for a private target, got $status"
+  exit 1
+fi
+
 echo "Checking the events endpoint"
 curl -fsS "$BASE_URL/api/events" >/dev/null
 
